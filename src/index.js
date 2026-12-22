@@ -1,42 +1,25 @@
-import express from 'express';
-import cors from 'cors'; // Importe o pacote cors
-import dotenv from 'dotenv';
-import authRoutes from './routes/authRoutes.js';
-import memberRoutes from './routes/memberRoutes.js';
 import mongoose from 'mongoose';
+import { createApp } from './app.js';
+import { env } from './config/env.js';
 
-// Carrega as variáveis de ambiente
-dotenv.config();
+try {
+  await mongoose.connect(env.mongoUri);
+  console.log('Conectado ao MongoDB');
+} catch (error) {
+  console.error('Não foi possível conectar ao MongoDB:', error.message);
+  process.exit(1);
+}
 
-const app = express();
-const PORT = process.env.PORT || 5000;
-
-// Configura o CORS
-app.use(cors({
-  origin: 'https://front-arvore-genealogica.vercel.app', // Permite requisições do frontend
-  methods: ['GET', 'POST', 'PUT', 'DELETE'], // Métodos permitidos
-  allowedHeaders: ['Content-Type', 'Authorization'], // Cabeçalhos permitidos
-  credentials: true,
-}));
-
-// Middleware para processar JSON
-app.use(express.json());
-
-// Rotas
-app.use('/api/auth', authRoutes);
-app.use('/api/members', memberRoutes);
-
-//Rota de teste
-app.get('/', (req, res) => {
-  res.send('Backend da Árvore Genealógica está funcionando!');
+const server = createApp().listen(env.port, () => {
+  console.log(`Servidor rodando na porta ${env.port}`);
 });
 
-
-// Inicia o servidor
-app.listen(PORT, () => {
-  console.log(`Servidor rodando na porta ${PORT}`);
-});
-
-mongoose.connect(process.env.MONGODB_URI)
-  .then(() => console.log('Conectado ao MongoDB Atlas'))
-  .catch((err) => console.error('Erro ao conectar ao MongoDB:', err));
+// Encerra as conexões abertas antes de sair (o Render envia SIGTERM a cada deploy).
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    server.close(async () => {
+      await mongoose.disconnect();
+      process.exit(0);
+    });
+  });
+}

@@ -1,26 +1,42 @@
 {
-  "name": "backend",
-  "version": "1.0.0",
+  "name": "arvore-genealogica-api",
+  "version": "2.0.0",
   "main": "src/index.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node src/index.js",
-    "dev": "nodemon src/index.js"
+    "dev": "node --watch src/index.js",
+    "test": "node --test --test-concurrency=1 --import ./test/setup.js \"test/*.test.js\"",
+    "lint": "eslint .",
+    "migrate:legacy": "node scripts/migrate-legacy.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
+  "keywords": [
+    "genealogia",
+    "express",
+    "mongodb",
+    "jwt"
+  ],
+  "author": "Marcos Adriano Araújo Santos",
+  "description": "API da Árvore Genealógica: contas, pessoas e vínculos familiares",
   "dependencies": {
     "bcryptjs": "^2.4.3",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.7",
-    "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.9.5"
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "nodemon": "^3.1.9"
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.1",
+    "supertest": "^7.3.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
   }
 }
