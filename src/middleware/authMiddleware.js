@@ -1,19 +1,28 @@
 import jwt from 'jsonwebtoken';
+import { env } from '../config/env.js';
+import { User } from '../models/User.js';
+import { HttpError } from '../utils/HttpError.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
 
-const authMiddleware = (req, res, next) => {
-  const token = req.header('Authorization')?.replace('Bearer ', '');
-
-  if (!token) {
-    return res.status(401).json({ message: 'Acesso negado. Nenhum token fornecido.' });
+export const requireAuth = asyncHandler(async (req, res, next) => {
+  const [scheme, token] = (req.get('Authorization') ?? '').split(' ');
+  if (scheme !== 'Bearer' || !token) {
+    throw new HttpError(401, 'Entre na sua conta para continuar.');
   }
 
+  let payload;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.userId = decoded.userId;
-    next();
-  } catch (error) {
-    res.status(400).json({ message: 'Token inválido.' });
+    payload = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] });
+  } catch {
+    throw new HttpError(401, 'Sua sessão expirou. Entre novamente.');
   }
-};
 
-export default authMiddleware;
+  // A conta pode ter sido excluída, ou ser de um visitante que já expirou.
+  const user = await User.findById(payload.sub);
+  if (!user) {
+    throw new HttpError(401, 'Sua sessão expirou. Entre novamente.');
+  }
+
+  req.user = user;
+  next();
+});

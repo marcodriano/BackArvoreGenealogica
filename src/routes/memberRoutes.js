@@ -1,55 +1,37 @@
-import express from 'express';
-import authMiddleware from '../middleware/authMiddleware.js'; // Middleware de autenticação
-import Member from '../models/Member.js'; // Modelo de membro
+import { Router } from 'express';
+import { requireAuth } from '../middleware/authMiddleware.js';
+import { validateBody, validateId } from '../middleware/validate.js';
+import * as family from '../services/familyService.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { createMemberSchema, linkSchema, updateMemberSchema } from './schemas.js';
 
-const router = express.Router();
+const router = Router();
 
-// Aplica o middleware de autenticação em todas as rotas
-router.use(authMiddleware);
+router.use(requireAuth);
 
-// Rota para listar todos os membros do usuário autenticado
-router.get('/', async (req, res) => {
-  try {
-    const members = await Member.find(); // Colocar { user: req.userId } entre parenteses no finde() filtra membros pelo ID do usuário
-    res.status(200).json(members);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
+router.get('/', asyncHandler(async (req, res) => {
+  res.json(await family.listMembers(req.user));
+}));
 
-// Rota para adicionar um novo membro
-router.post('/', async (req, res) => {
-  try {
-    const newMember = new Member({ ...req.body, user: req.userId }); // Associa o membro ao usuário
-    await newMember.save();
-    res.status(201).json(newMember);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-});
+// Toda escrita devolve { id, members }: um vínculo novo pode alterar várias pessoas de uma vez.
+router.post('/', validateBody(createMemberSchema), asyncHandler(async (req, res) => {
+  res.status(201).json(await family.createMember(req.user, req.body));
+}));
 
-// Rota para editar um membro existente
-router.put('/:id', async (req, res) => {
-  try {
-    const updatedMember = await Member.findByIdAndUpdate(
-      req.params.id, // ID do membro
-      req.body, // Novos dados
-      { new: true } // Retorna o membro atualizado
-    );
-    res.status(200).json(updatedMember);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-});
+router.put('/:id', validateId('id'), validateBody(updateMemberSchema), asyncHandler(async (req, res) => {
+  res.json(await family.updateMember(req.user, req.params.id, req.body));
+}));
 
-// Rota para excluir um membro
-router.delete('/:id', async (req, res) => {
-  try {
-    await Member.findByIdAndDelete(req.params.id); // Exclui o membro pelo ID
-    res.status(200).json({ message: 'Membro excluído com sucesso' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
+router.delete('/:id', validateId('id'), asyncHandler(async (req, res) => {
+  res.json(await family.deleteMember(req.user, req.params.id));
+}));
+
+router.post('/:id/links', validateId('id'), validateBody(linkSchema), asyncHandler(async (req, res) => {
+  res.status(201).json(await family.linkMembers(req.user, req.params.id, req.body));
+}));
+
+router.delete('/:id/links/:targetId', validateId('id'), validateId('targetId'), asyncHandler(async (req, res) => {
+  res.json(await family.unlinkMembers(req.user, req.params.id, req.params.targetId));
+}));
 
 export default router;
